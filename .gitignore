@@ -47,3 +47,5 @@ crs/.classpath
 crs/.project
 crs/.settings/
 crs/.metadata/
+*.zip
+.metadata/

@@ -1,15 +1,11 @@
-
 import axios from 'axios';
 
 const API_URL = 'http://localhost:8080/api';
 
 class LoginService {
 
-  login(studentId, password) {
-    return axios.post(`${API_URL}/login`, {
-      studentId,
-      password
-    });
+  login(studentLoginRequest) {
+    return axios.post(`${API_URL}/login`, studentLoginRequest);
   }
 
   register(student) {

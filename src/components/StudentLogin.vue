@@ -3,13 +3,12 @@
     <div class="edit-form">
       <h4>Login</h4>
 
-      <!-- Submit credentials without reloading the page. -->
       <form @submit.prevent="login">
         <div>
-          <label for="studentId">Student ID:</label>
+          <label for="userId">User ID:</label>
           <input
-            id="studentId"
-            v-model="studentLoginRequest.studentId"
+            id="userId"
+            v-model="studentLoginRequest.userId"
             type="text"
             autocomplete="username"
             :disabled="loggingIn"
@@ -27,6 +26,28 @@
             :disabled="loggingIn"
             required
           />
+        </div>
+
+        <div class="role-selector">
+          <label>
+            <input
+              type="radio"
+              name="role"
+              value="STUDENT"
+              v-model="studentLoginRequest.role"
+            />
+            Student
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="role"
+              value="FACULTY"
+              v-model="studentLoginRequest.role"
+            />
+            Faculty
+          </label>
         </div>
 
         <div class="button-group">
@@ -49,7 +70,6 @@
       </p>
     </div>
 
-    <!-- Display the account registration form. -->
     <div v-if="showModal" class="modal-overlay">
       <div
         class="modal-card"
@@ -138,8 +158,9 @@ export default {
   data() {
     return {
       studentLoginRequest: {
-        studentId: "",
-        password: ""
+        userId: "",
+        password: "",
+        role: "STUDENT"
       },
 
       message: "",
@@ -158,7 +179,6 @@ export default {
   },
 
   methods: {
-    // Convert server, network, and local errors into readable messages.
     getErrorMessage(error, fallbackMessage) {
       if (error.response) {
         const data = error.response.data;
@@ -177,7 +197,6 @@ export default {
       return error.message || fallbackMessage;
     },
 
-    // Send credentials and navigate after a successful response.
     async login() {
       if (this.loggingIn) return;
 
@@ -185,39 +204,53 @@ export default {
       this.loggingIn = true;
 
       try {
-        await LoginService.login(
-          this.studentLoginRequest.studentId,
-          this.studentLoginRequest.password
+        const response = await LoginService.login(
+          this.studentLoginRequest
         );
 
-        // Save the student ID for the existing lab workflow.
-        localStorage.setItem(
-          "sid",
-          this.studentLoginRequest.studentId
-        );
+        const resData = response.data;
 
-        // Navigate using the route name configured in the router.
-        await this.$router.push({ name: "hello-world" });
+        if (!resData || resData.status !== "success") {
+          this.message = "Login failed.";
+          return;
+        }
+
+        const currentRole = resData.role;
+        const currentUserId = resData.userId;
+
+        localStorage.setItem("userId", currentUserId);
+        localStorage.setItem("userRole", currentRole);
+        localStorage.setItem("sid", currentUserId);
+
+        alert("Login success! Role: " + currentRole);
+
+        if (currentRole === "FACULTY") {
+          await this.$router.push("/faculty");
+        } else {
+          await this.$router.push({ name: "hello-world" });
+        }
+
       } catch (error) {
         console.error("Login failed:", error);
 
+        this.studentLoginRequest.password = "";
+
         this.message = this.getErrorMessage(
           error,
-          "Login was rejected by the server."
+          "Login failed, check credentials."
         );
+
       } finally {
         this.loggingIn = false;
       }
     },
 
-    // Open the registration modal and clear previous messages.
     openCreateModal() {
       this.message = "";
       this.registrationMessage = "";
       this.showModal = true;
     },
 
-    // Close the registration modal and reset its fields.
     closeCreateModal() {
       this.showModal = false;
       this.registrationMessage = "";
@@ -230,7 +263,6 @@ export default {
       };
     },
 
-    // Register a student using the existing login service.
     async submitRegistration() {
       if (this.registering) return;
 
@@ -240,14 +272,16 @@ export default {
       try {
         await LoginService.register(this.newStudent);
 
-        // Fill the login ID with the newly registered student ID.
-        this.studentLoginRequest.studentId =
+        this.studentLoginRequest.userId =
           this.newStudent.studentId;
+
         this.studentLoginRequest.password = "";
+        this.studentLoginRequest.role = "STUDENT";
 
         this.closeCreateModal();
 
         alert("Account created. You can now log in.");
+
       } catch (error) {
         console.error("Registration failed:", error);
 
@@ -255,6 +289,7 @@ export default {
           error,
           "Unable to create the student account."
         );
+
       } finally {
         this.registering = false;
       }
@@ -299,6 +334,24 @@ input {
   width: 100%;
   box-sizing: border-box;
   padding: 8px;
+}
+
+.role-selector {
+  display: flex;
+  gap: 20px;
+  margin: 15px 0;
+}
+
+.role-selector label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.role-selector input {
+  width: auto;
+  margin: 0;
 }
 
 .button-group {
